@@ -1,211 +1,104 @@
-// Emberfall Vale — world data: biomes, places, people, quests, creatures.
-// Pure data + pure helpers only, so Node can import this file for logic tests
-// exactly the way the browser does. No DOM, no canvas, no network.
+export const WORLD = { width: 4800, height: 3600 };
 
-export const WORLD = { w: 4800, h: 3600 };
-export const TILE = 48;
-
-export function mulberry(seed) {
-  let a = seed >>> 0;
-  return function () {
-    a |= 0; a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-export const dist = (ax, ay, bx, by) => Math.hypot(bx - ax, by - ay);
-export const lerp = (a, b, t) => a + (b - a) * t;
-
-// Smooth value noise from a hashed lattice; deterministic for every visitor.
-function hash2(x, y) {
-  let h = Math.imul(x, 374761393) + Math.imul(y, 668265263);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-export function noise(x, y) {
-  const xi = Math.floor(x), yi = Math.floor(y);
-  const xf = x - xi, yf = y - yi;
-  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
-  return lerp(
-    lerp(hash2(xi, yi), hash2(xi + 1, yi), u),
-    lerp(hash2(xi, yi + 1), hash2(xi + 1, yi + 1), u), v);
-}
-
-export const PLACES = {
-  village: { x: 2150, y: 2150, name: "Emberfall Village" },
-  forest:  { x: 720,  y: 1750, name: "Whisperwood" },
-  lake:    { x: 3620, y: 1180, name: "Mirrorlake" },
-  snow:    { x: 2350, y: 420,  name: "Frostmere Peaks" },
-  desert:  { x: 3950, y: 2680, name: "Suncracked Waste" },
-  ruin:    { x: 4250, y: 3050, name: "Ruins of the Sunken Crown" },
-  stable:  { x: 2470, y: 2380, name: "Village Stable" },
-};
-
-function inEllipse(x, y, cx, cy, rx, ry) {
-  const dx = (x - cx) / rx, dy = (y - cy) / ry;
-  return dx * dx + dy * dy < 1;
-}
-export function isWater(x, y) {
-  return inEllipse(x, y, PLACES.lake.x, PLACES.lake.y, 640, 400);
-}
-export function biomeAt(x, y) {
-  const n = noise(x / 420, y / 420) * 260;
-  if (isWater(x, y)) return "lake";
-  if (y < 640 + n) return "snow";
-  if (x > 3250 - n && y > 2050) return "desert";
-  if (inEllipse(x, y, PLACES.village.x, PLACES.village.y, 560, 430)) return "village";
-  if (x < 1450 + n) return "forest";
-  if (inEllipse(x, y, PLACES.lake.x, PLACES.lake.y, 820, 560)) return "shore";
-  return "meadow";
-}
-
-// Roads the eye can follow from the village to every quest region.
-export const ROADS = [
-  [[2150, 2150], [1600, 2050], [1050, 1900], [720, 1750]],
-  [[2150, 2150], [2750, 1900], [3200, 1550], [3450, 1350]],
-  [[2150, 2150], [2250, 1500], [2320, 900], [2350, 520]],
-  [[2150, 2150], [2900, 2450], [3600, 2750], [4200, 3000]],
-  [[2150, 2150], [2150, 2650], [2600, 3050], [3300, 3200]],
+export const REGIONS = [
+  { id: 'village', name: 'Emberfall Village', x: 1750, y: 1350, w: 1120, h: 850, kind: 'village', color: '#6b8b50' },
+  { id: 'wood', name: 'Whisperwood', x: 350, y: 650, w: 1450, h: 1250, kind: 'forest', color: '#31583c' },
+  { id: 'lake', name: 'Mirrorlake', x: 2820, y: 630, w: 1320, h: 1120, kind: 'lake', color: '#3b8290' },
+  { id: 'peaks', name: 'Frostmere Peaks', x: 3320, y: 1960, w: 1330, h: 1300, kind: 'snow', color: '#9fbac0' },
+  { id: 'waste', name: 'Suncracked Waste', x: 300, y: 2240, w: 1430, h: 1120, kind: 'desert', color: '#c19756' },
+  { id: 'ruins', name: 'Ruins of the Sunken Crown', x: 1890, y: 2640, w: 1160, h: 850, kind: 'ruins', color: '#776d62' }
 ];
 
-export const HOUSES = [
-  { x: 1880, y: 1980, w: 190, h: 140, roof: "#a8402f", wall: "#e8d3ac", label: "Elder Mira" },
-  { x: 2280, y: 1920, w: 210, h: 150, roof: "#7a4a8c", wall: "#e2cfae", label: "Bram's Forge" },
-  { x: 1830, y: 2320, w: 170, h: 130, roof: "#2f6d8f", wall: "#ead9b8", label: "Inn" },
-  { x: 2360, y: 2300, w: 180, h: 135, roof: "#3f7d4e", wall: "#e6d2a8", label: "Stable" },
-  { x: 2050, y: 1720, w: 160, h: 120, roof: "#b06a2c", wall: "#efdcba", label: "Bakery" },
-  { x: 3340, y: 1420, w: 170, h: 125, roof: "#2f6d8f", wall: "#e8d3ac", label: "Sana's Hut" },
-  { x: 2260, y: 330,  w: 165, h: 125, roof: "#546a8c", wall: "#dfe6ee", label: "Fen's Cabin" },
+export const QUESTS = [
+  { id: 'herbs', title: 'A Remedy for the Vale', giver: 'Elder Mira', target: 'sunherb', need: 5, item: 'Sunherb', next: 'pearls', hint: 'Gather five Sunherbs in Whisperwood.' },
+  { id: 'pearls', title: 'Light Beneath the Water', giver: 'Sana', target: 'moonpearl', need: 3, item: 'Moonpearl', next: 'wolves', hint: 'Find three Moonpearls along Mirrorlake.' },
+  { id: 'wolves', title: 'A Blade for the Dark', giver: 'Bram', target: 'wolf', need: 6, item: 'Whisper Wolf', next: 'crystals', hint: 'Defeat six Whisper Wolves in the woods.' },
+  { id: 'crystals', title: 'Key of the North', giver: 'Old Fen', target: 'crystal', need: 4, item: 'Frost Crystal', next: 'warden', hint: 'Gather four Frost Crystals in Frostmere.' },
+  { id: 'warden', title: 'The Sunken Crown', giver: 'Elder Mira', target: 'warden', need: 1, item: 'Stone Warden', next: null, hint: 'Defeat the Stone Warden in the southern ruins.' }
 ];
 
 export const NPCS = [
-  { id: "mira", name: "Elder Mira", role: "Village elder", x: 2060, y: 2180, hue: "#c95d8f", home: [2060, 2180] },
-  { id: "bram", name: "Bram", role: "Blacksmith", x: 2385, y: 2120, hue: "#8c5a2b", home: [2385, 2120] },
-  { id: "sana", name: "Sana", role: "Fisher of Mirrorlake", x: 3380, y: 1580, hue: "#2f8f9d", home: [3380, 1580] },
-  { id: "fen",  name: "Old Fen", role: "Hermit of Frostmere", x: 2440, y: 520, hue: "#6d7fa8", home: [2440, 520] },
-  { id: "pip",  name: "Pip", role: "Village kid", x: 1980, y: 2400, hue: "#d9a441", home: [1980, 2400], wander: 260 },
-  { id: "rosa", name: "Rosa", role: "Baker", x: 2220, y: 1900, hue: "#b04a3a", home: [2220, 1900], wander: 120 },
-  { id: "tam",  name: "Tam", role: "Stable hand", x: 2520, y: 2420, hue: "#4e7d3a", home: [2520, 2420], wander: 90 },
+  { id: 'mira', name: 'Elder Mira', role: 'elder', x: 2250, y: 1680, color: '#e7c178', lines: ['The Vale is waking to an old danger.', 'Bring me Sunherbs from Whisperwood.'] },
+  { id: 'sana', name: 'Sana', role: 'healer', x: 2440, y: 1905, color: '#8dd4c0', lines: ['Mirrorlake keeps its moonlit gifts.', 'Bring three Moonpearls to me.'] },
+  { id: 'bram', name: 'Bram', role: 'guard', x: 1970, y: 1780, color: '#d58d71', lines: ['Wolves have gathered in the trees.', 'Six must fall before we can forge a blade.'] },
+  { id: 'fen', name: 'Old Fen', role: 'sage', x: 2640, y: 1580, color: '#b9a5d8', lines: ['Frostmere hides the Sunkey crystals.', 'Four crystals will open the Crown.'] },
+  { id: 'villager1', name: 'Talla', role: 'ambient', x: 2160, y: 1930, color: '#f1d5a5', lines: ['Biscuit knows every road in the Vale.'] },
+  { id: 'villager2', name: 'Perrin', role: 'ambient', x: 2350, y: 1510, color: '#c8d68d', lines: ['The well water tastes of summer rain.'] },
+  { id: 'villager3', name: 'Nim', role: 'ambient', x: 2050, y: 1550, color: '#d9a1a1', lines: ['I saw a light drift over the lake last night.'] },
+  { id: 'stablehand', name: 'Stablehand Jo', role: 'stable', x: 2670, y: 1900, color: '#dca667', lines: ['Biscuit is ready when you are. Press F nearby.'] }
 ];
 
-export const CREATURES = {
-  slime:    { name: "Meadow Slime", hp: 26, dmg: 6,  speed: 62,  xp: 12, gold: [2, 6],  r: 20, color: "#58b368", aggro: 260 },
-  wolf:     { name: "Whisper Wolf", hp: 44, dmg: 11, speed: 138, xp: 24, gold: [4, 10], r: 22, color: "#7d8590", aggro: 340 },
-  scorpion: { name: "Dune Scorpion", hp: 52, dmg: 13, speed: 96, xp: 30, gold: [6, 14], r: 24, color: "#c98a2d", aggro: 320 },
-  wraith:   { name: "Frost Wraith", hp: 58, dmg: 14, speed: 104, xp: 38, gold: [8, 18], r: 22, color: "#a8d8ea", aggro: 380 },
-  skeleton: { name: "Crown Skeleton", hp: 66, dmg: 15, speed: 92, xp: 42, gold: [9, 20], r: 22, color: "#e3ddc8", aggro: 360 },
-  warden:   { name: "The Stone Warden", hp: 780, dmg: 22, speed: 84, xp: 300, gold: [180, 180], r: 54, color: "#8a7f6a", aggro: 9999 },
-};
-
-// Where each creature kind lives; counts keep the whole map alive.
-export const SPAWNS = [
-  ["slime", 10, 2150, 2750, 700], ["slime", 6, 3200, 1750, 420],
-  ["wolf", 12, 720, 1750, 620], ["wolf", 5, 1300, 2600, 480],
-  ["scorpion", 9, 3950, 2620, 560],
-  ["wraith", 9, 2350, 430, 700], ["wraith", 4, 1200, 380, 500],
-  ["skeleton", 10, 4250, 3050, 480], ["skeleton", 5, 3600, 3250, 420],
+export const BUILDINGS = [
+  { name: 'Mira’s Hall', x: 2160, y: 1510, w: 220, h: 150, color: '#9b6549' },
+  { name: 'Vale Hearth', x: 1850, y: 1600, w: 180, h: 135, color: '#b2764f' },
+  { name: 'The Lantern Rest', x: 2450, y: 1650, w: 190, h: 140, color: '#8a6246' },
+  { name: 'Sana’s Remedies', x: 2350, y: 1840, w: 155, h: 115, color: '#a16b53' },
+  { name: 'Stable', x: 2570, y: 1830, w: 190, h: 130, color: '#846143' },
+  { name: 'Old Granary', x: 1900, y: 1840, w: 160, h: 110, color: '#93734c' }
 ];
 
-// The one road through the game: five linked quests, village to ruin.
-// stage: talk -> gather/fight -> return, repeated across the whole map,
-// then the Warden. `target` feeds the quest marker and the map.
-export const QUESTS = [
-  { stage: 0, title: "A Village in Shadow", npc: "mira", kind: "talk",
-    objective: "Speak with Elder Mira in Emberfall Village", target: [2060, 2180] },
-  { stage: 1, title: "Sunherbs of Whisperwood", npc: "mira", kind: "gather", item: "sunherb", need: 5,
-    objective: "Gather Sunherbs in Whisperwood (west)", target: [720, 1750] },
-  { stage: 2, title: "Moonpearls of Mirrorlake", npc: "sana", kind: "gather", item: "moonpearl", need: 3,
-    objective: "Ask Sana at Mirrorlake, then gather Moonpearls", target: [3380, 1580] },
-  { stage: 3, title: "Wolves at the Tree Line", npc: "bram", kind: "slay", creature: "wolf", need: 6,
-    objective: "Bram needs the wolves thinned: defeat Whisper Wolves", target: [2385, 2120] },
-  { stage: 4, title: "Frost Crystals", npc: "fen", kind: "gather", item: "frostcrystal", need: 4,
-    objective: "Climb to Old Fen in Frostmere and gather Frost Crystals", target: [2440, 520] },
-  { stage: 5, title: "The Stone Warden", npc: null, kind: "boss",
-    objective: "Enter the Ruins of the Sunken Crown and break the Stone Warden", target: [4250, 3050] },
-  { stage: 6, title: "Emberfall Restored", npc: null, kind: "done",
-    objective: "The vale is safe. Roam free, hero.", target: [2150, 2150] },
-];
-
-export const ITEMS = {
-  sunherb:      { name: "Sunherb", color: "#ffd94d", glyph: "✿" },
-  moonpearl:    { name: "Moonpearl", color: "#cfe8ff", glyph: "●" },
-  frostcrystal: { name: "Frost Crystal", color: "#9fe8ff", glyph: "◆" },
-  potion:       { name: "Berry Potion", color: "#e84a6f", glyph: "♥" },
-  heart:        { name: "Heart", color: "#ff5d73", glyph: "♥" },
-};
-
-// Deterministic scatter of scenery + quest pickups for one seed.
-export function buildScenery(seed = 20261224) {
-  const rng = mulberry(seed);
-  const decor = [], pickups = [];
-  const put = (kind, x, y, s) => decor.push({ kind, x, y, s: s || (0.8 + rng() * 0.5), ph: rng() * 6.28 });
-  for (let i = 0; i < 2600; i++) {
-    const x = 60 + rng() * (WORLD.w - 120), y = 60 + rng() * (WORLD.h - 120);
-    if (inEllipse(x, y, PLACES.ruin.x, PLACES.ruin.y, 400, 310)) continue; // arena floor stays clear
-    const b = biomeAt(x, y), r = rng();
-    if (b === "forest" && r < 0.62) put(rng() < 0.5 ? "pine" : "oak", x, y);
-    else if (b === "snow" && r < 0.4) put(rng() < 0.75 ? "snowpine" : "rock", x, y);
-    else if (b === "desert" && r < 0.3) put(rng() < 0.55 ? "cactus" : "rock", x, y);
-    else if (b === "meadow" && r < 0.16) put(rng() < 0.4 ? "oak" : "flowers", x, y);
-    else if (b === "shore" && r < 0.2) put(rng() < 0.5 ? "reeds" : "flowers", x, y);
-    else if (b === "village" && r < 0.1) put("flowers", x, y);
-  }
-  // Hand-placed landmarks so every screenshot reads as a place, not noise.
-  for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283; put("pillar", 4250 + Math.cos(a) * 330, 3050 + Math.sin(a) * 250, 1.15); }
-  for (const [x, y] of [[2060, 2060], [2260, 2060], [2060, 2280], [2260, 2280], [2160, 2170]]) put("lamp", x, y, 1);
-  put("well", 2160, 2210, 1); put("signpost", 2260, 2220, 1);
-  put("dock", 3380, 1620, 1); put("boat", 3520, 1520, 1);
-  put("campfire", 2470, 590, 1); put("anvil", 2385, 2180, 1);
-  // Quest pickups: more than needed, spread through their home biome.
-  const scatterItem = (item, n, cx, cy, rad, test) => {
-    let placed = 0, guard = 0;
-    while (placed < n && guard++ < 4000) {
-      const a = rng() * 6.283, d = Math.sqrt(rng()) * rad;
-      const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d * 0.8;
-      if (x < 80 || y < 80 || x > WORLD.w - 80 || y > WORLD.h - 80) continue;
-      if (test && !test(x, y)) continue;
-      pickups.push({ item, x, y, taken: false, ph: rng() * 6.28 });
-      placed++;
-    }
-  };
-  scatterItem("sunherb", 9, 720, 1750, 560, (x, y) => biomeAt(x, y) === "forest");
-  scatterItem("moonpearl", 6, 3620, 1180, 620, (x, y) => {
-    const d = Math.hypot((x - 3620) / 640, (y - 1180) / 400);
-    return d > 0.72 && d < 1.12;
-  });
-  scatterItem("frostcrystal", 7, 2350, 420, 640, (x, y) => biomeAt(x, y) === "snow");
-  return { decor, pickups };
+export function makeRng(seed = 20261224) {
+  let n = seed >>> 0;
+  return () => { n = (n * 1664525 + 1013904223) >>> 0; return n / 4294967296; };
 }
 
-export const COLLIDERS = new Set(["pine", "oak", "snowpine", "rock", "cactus", "pillar", "well", "lamp"]);
-export function blockedAt(decor, x, y, r = 16) {
-  if (x < 40 || y < 40 || x > WORLD.w - 40 || y > WORLD.h - 40) return true;
-  for (const h of HOUSES) {
-    if (x > h.x - r && x < h.x + h.w + r && y > h.y + 30 && y < h.y + h.h + r) return true;
-  }
-  for (const d of decor) {
-    if (!COLLIDERS.has(d.kind)) continue;
-    const dx = d.x - x, dy = d.y - y;
-    if (dx * dx + dy * dy < (r + 13 * d.s) ** 2) return true;
-  }
-  return false;
+const inRect = (x, y, r, pad = 0) => x >= r.x - pad && x <= r.x + r.w + pad && y >= r.y - pad && y <= r.y + r.h + pad;
+
+export function regionAt(x, y) {
+  for (let i = REGIONS.length - 1; i >= 0; i--) if (inRect(x, y, REGIONS[i])) return REGIONS[i];
+  return { id: 'vale', name: 'The Green Vale', kind: 'grass', color: '#557c49' };
 }
 
-// Pure quest bookkeeping, shared by the game and the Node logic test.
-export function questProgress(state) {
-  const q = QUESTS[state.stage];
-  if (!q) return { done: true, text: "" };
-  if (q.kind === "gather") {
-    const have = Math.min(state.bag[q.item] || 0, q.need);
-    return { done: have >= q.need, have, need: q.need, text: `${ITEMS[q.item].name} ${have}/${q.need}` };
+export function generateWorld(seed = 20261224) {
+  const rand = makeRng(seed), scenery = [], pickups = [], enemies = [];
+  const roads = [
+    { x1: 2260, y1: 1770, x2: 1600, y2: 1300, width: 84 },
+    { x1: 2260, y1: 1770, x2: 3100, y2: 1390, width: 76 },
+    { x1: 2310, y1: 1840, x2: 3620, y2: 2180, width: 76 },
+    { x1: 2220, y1: 1910, x2: 2200, y2: 2750, width: 80 },
+    { x1: 2020, y1: 1760, x2: 1150, y2: 2570, width: 64 }
+  ];
+  for (let i = 0; i < 1250; i++) {
+    const x = 50 + rand() * 4700, y = 50 + rand() * 3500, reg = regionAt(x, y);
+    if (reg.kind === 'lake' || reg.kind === 'village' && rand() < .76) continue;
+    const roadNear = roads.some(r => distanceSegment(x, y, r.x1, r.y1, r.x2, r.y2) < r.width * .65);
+    if (roadNear && rand() < .88) continue;
+    let type = reg.kind === 'forest' ? (rand() < .76 ? 'tree' : 'fern') : reg.kind === 'snow' ? (rand() < .48 ? 'pine' : 'rock') : reg.kind === 'desert' ? (rand() < .4 ? 'cactus' : 'rock') : reg.kind === 'ruins' ? 'ruin' : rand() < .5 ? 'tree' : 'grass';
+    scenery.push({ x, y, type, size: 12 + rand() * 30, tone: rand() });
   }
-  if (q.kind === "slay") {
-    const have = Math.min(state.slayCount || 0, q.need);
-    return { done: have >= q.need, have, need: q.need, text: `Wolves defeated ${have}/${q.need}` };
+  for (let i = 0; i < 30; i++) {
+    const x = 510 + rand() * 1180, y = 760 + rand() * 1080;
+    if (regionAt(x, y).kind === 'forest') pickups.push({ id: `herb${i}`, type: 'sunherb', x, y, alive: true });
   }
-  return { done: false, text: "" };
+  for (let i = 0; i < 20; i++) pickups.push({ id: `pearl${i}`, type: 'moonpearl', x: 2870 + rand() * 1120, y: 700 + rand() * 950, alive: true });
+  for (let i = 0; i < 20; i++) pickups.push({ id: `crystal${i}`, type: 'crystal', x: 3400 + rand() * 950, y: 2050 + rand() * 1050, alive: true });
+  const types = ['slime', 'wolf', 'scorpion', 'wraith', 'skeleton'];
+  for (let i = 0; i < 70; i++) {
+    const x = 150 + rand() * 4500, y = 180 + rand() * 3250, reg = regionAt(x, y);
+    let type = reg.kind === 'forest' ? (rand() < .58 ? 'wolf' : 'slime') : reg.kind === 'lake' ? (rand() < .5 ? 'wraith' : 'slime') : reg.kind === 'desert' ? 'scorpion' : reg.kind === 'ruins' ? 'skeleton' : reg.kind === 'snow' ? (rand() < .55 ? 'wraith' : 'wolf') : types[Math.floor(rand() * types.length)];
+    if (reg.kind === 'village') continue;
+    enemies.push(makeEnemy(`${type}${i}`, type, x, y));
+  }
+  const structures = [
+    { type: 'well', x: 2260, y: 1800, label: 'Village Well' },
+    { type: 'sign', x: 2145, y: 2050, label: 'Vale Signpost' },
+    { type: 'boat', x: 3000, y: 1350, label: 'Moonwake Skiff' },
+    { type: 'dock', x: 2990, y: 1390, label: 'Mirrorlake Dock' },
+    { type: 'wardenGate', x: 2380, y: 2890, label: 'Crown Gate' }
+  ];
+  for (let i = 0; i < 12; i++) structures.push({ type: 'lamp', x: 1830 + (i % 4) * 250, y: 1470 + Math.floor(i / 4) * 180, label: 'Lantern' });
+  return { roads, scenery, pickups, enemies, structures, npcs: NPCS.map(n => ({ ...n })), buildings: BUILDINGS.map(b => ({ ...b })) };
 }
-export function xpForLevel(level) { return 60 + (level - 1) * 55; }
-export function damageFor(level, swordTier) { return 13 + (level - 1) * 3 + swordTier * 7; }
+
+export function makeEnemy(id, type, x, y) {
+  const spec = { slime: [32, 26, 24, '#a9d45d'], wolf: [44, 40, 34, '#9b7862'], scorpion: [38, 34, 30, '#d69a45'], wraith: [35, 32, 28, '#8fcbd0'], skeleton: [50, 42, 34, '#ddd0aa'], shard: [20, 18, 1, '#b8d9e6'] }[type] || [30, 22, 22, '#d66'];
+  let hash = 2166136261;
+  for (const char of id) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  const phase = ((hash >>> 0) % 6283) / 1000;
+  return { id, type, x, y, hp: spec[0], maxHp: spec[0], damage: spec[1], speed: spec[2], color: spec[3], alive: true, hit: 0, attack: 0, phase, orbit: phase * .73, boss: false, flash: 0 };
+}
+
+export function distanceSegment(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(px - (x1 + dx * t), py - (y1 + dy * t));
+}
